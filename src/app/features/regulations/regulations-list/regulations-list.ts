@@ -1,5 +1,5 @@
-import { Component, signal, computed, inject } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { Component, computed, inject } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { SlicePipe } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs/operators';
@@ -14,24 +14,24 @@ import { RegulationIssuer } from '../../../core/models/regulation.model';
 export class RegulationsList {
   private readonly regulationsService = inject(RegulationsService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
-  private readonly queryIssuer = toSignal(
-    this.route.queryParamMap.pipe(map((p) => p.get('issuer'))),
+  /** The URL is the single source of truth, so buttons and sidebar links agree. */
+  readonly activeIssuer = toSignal(
+    this.route.queryParamMap.pipe(map((p) => p.get('issuer') as RegulationIssuer | null)),
     { initialValue: null }
   );
-
-  readonly activeIssuer = signal<RegulationIssuer | null>(null);
 
   readonly issuers: RegulationIssuer[] = ['CVM', 'ANBIMA', 'B3', 'BCB', 'CMN'];
 
   readonly filtered = computed(() => {
-    const issuer = this.activeIssuer() ?? (this.queryIssuer() as RegulationIssuer | null);
+    const issuer = this.activeIssuer();
     const all = this.regulationsService.getAll()();
     return issuer ? all.filter((r) => r.issuer === issuer) : all;
   });
 
   setIssuer(issuer: RegulationIssuer | null) {
-    this.activeIssuer.set(issuer);
+    this.router.navigate([], { relativeTo: this.route, queryParams: { issuer } });
   }
 
   issuerClass(issuer: RegulationIssuer): string {

@@ -1,9 +1,21 @@
+<a
+  href="#conteudo"
+  (click)="skipToContent($event)"
+  class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-60 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-blue-600 focus:text-white"
+>
+  Pular para o conteúdo
+</a>
+
 <app-navbar />
 
 <app-sidebar />
 
 <main
-  class="min-h-screen bg-white dark:bg-slate-900 transition-[margin] duration-300 ease-out"
+  #main
+  id="conteudo"
+  tabindex="-1"
+  [attr.inert]="sidebarService.coversContent() ? '' : null"
+  class="outline-none min-h-screen bg-white dark:bg-slate-900 transition-[margin] duration-300 ease-out"
   style="margin-top: calc(3.5rem + env(safe-area-inset-top));"
   [class.md:ml-64]="sidebarService.isOpen()"
   [class.md:ml-0]="!sidebarService.isOpen()"

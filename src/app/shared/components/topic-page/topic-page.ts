@@ -1,11 +1,15 @@
-import { Component, OnInit, signal, inject, effect, HostListener, ElementRef } from '@angular/core';
+import { Component, OnInit, signal, inject, effect, HostListener, ElementRef, viewChild } from '@angular/core';
 import { SafeHtml, DomSanitizer } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MarkdownService } from '../../../core/services/markdown.service';
 import { RegulationBadge } from '../regulation-badge/regulation-badge';
-import mermaid from 'mermaid';
 
-mermaid.initialize({ startOnLoad: false, securityLevel: 'antiscript' });
+/** Loads mermaid on demand: it is by far the heaviest dependency and few topics use it. */
+async function loadMermaid() {
+  const { default: mermaid } = await import('mermaid');
+  mermaid.initialize({ startOnLoad: false, securityLevel: 'antiscript' });
+  return mermaid;
+}
 
 @Component({
   selector: 'app-topic-page',
@@ -25,16 +29,28 @@ export class TopicPage implements OnInit {
   readonly regulationIds = signal<string[]>([]);
   readonly focusedDiagram = signal<SafeHtml | null>(null);
 
+  private readonly diagramDialog =
+    viewChild.required<ElementRef<HTMLDialogElement>>('diagramDialog');
+  private pressedOutsideDialog = false;
+
   constructor() {
     effect(() => {
       if (this.content()) {
-        setTimeout(() => {
-          mermaid
-            .run({ nodes: document.querySelectorAll('pre.mermaid:not([data-processed])') })
-            .then(() => this.wrapMermaidDiagrams());
-        }, 0);
+        setTimeout(() => this.renderDiagrams(), 0);
       }
     });
+  }
+
+  private async renderDiagrams(): Promise<void> {
+    const host = this.elementRef.nativeElement as HTMLElement;
+    const nodes = host.querySelectorAll<HTMLElement>('pre.mermaid:not([data-processed])');
+    if (nodes.length === 0) return;
+
+    const mermaid = await loadMermaid();
+    // The user may have navigated away while the library was loading.
+    if (!host.isConnected) return;
+    await mermaid.run({ nodes });
+    this.wrapMermaidDiagrams();
   }
 
   private wrapMermaidDiagrams(): void {
@@ -50,9 +66,9 @@ export class TopicPage implements OnInit {
       bar.className = 'mermaid-bar';
       bar.innerHTML = `
         <span class="mermaid-bar-label">Diagrama</span>
-        <button class="mermaid-expand-btn" aria-label="Ampliar diagrama">
+        <button type="button" class="mermaid-expand-btn" aria-label="Ampliar diagrama">
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
-               stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+               stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polyline points="15 3 21 3 21 9"></polyline>
             <polyline points="9 21 3 21 3 15"></polyline>
             <line x1="21" y1="3" x2="14" y2="10"></line>
@@ -145,23 +161,27 @@ export class TopicPage implements OnInit {
 
   openDiagram(svg: SVGElement): void {
     this.focusedDiagram.set(this.sanitizer.bypassSecurityTrustHtml(svg.outerHTML));
-    // Move focus to the close button once the modal is rendered
-    setTimeout(() => {
-      (this.elementRef.nativeElement as HTMLElement)
-        .querySelector<HTMLButtonElement>('.mermaid-modal-close')
-        ?.focus();
-    }, 0);
+    this.diagramDialog().nativeElement.showModal();
   }
 
-  closeFocusedDiagram(): void {
-    this.focusedDiagram.set(null);
+  /**
+   * Light-dismiss fallback for browsers without `closedby` (Safari). Both press
+   * and release must land outside, so a drag ending on the backdrop is ignored.
+   */
+  onDialogPointerDown(event: PointerEvent): void {
+    this.pressedOutsideDialog = this.isOutsideDialog(event);
   }
 
-  @HostListener('document:keydown.escape')
-  onEscapeKey(): void {
-    if (this.focusedDiagram()) {
-      this.closeFocusedDiagram();
+  onDialogPointerUp(event: PointerEvent): void {
+    if ('closedBy' in HTMLDialogElement.prototype) return;
+    if (this.pressedOutsideDialog && this.isOutsideDialog(event)) {
+      this.diagramDialog().nativeElement.close();
     }
+  }
+
+  private isOutsideDialog({ clientX, clientY }: PointerEvent): boolean {
+    const r = this.diagramDialog().nativeElement.getBoundingClientRect();
+    return clientX < r.left || clientX > r.right || clientY < r.top || clientY > r.bottom;
   }
 
   ngOnInit() {

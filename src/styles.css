@@ -1,16 +1,8 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
-/* Base background so iOS safe-area insets (status bar, home indicator)
-   match the site background rather than defaulting to white */
-html {
-  background-color: white;
-}
-
-html[data-theme="dark"] {
-  background-color: oklch(0.129 0.042 264.695); /* slate-900 */
-}
+/* The root background and color-scheme live in index.html: they must apply before
+   this file loads, and critical-CSS inlining drops [data-theme] selectors. */
 
 /* ─── iOS 26 “Liquid Glass” top bar & sidebar ─────────────────────────────
    Translucent surfaces with strong saturated backdrop-blur, hairline
@@ -86,17 +78,86 @@ html[data-theme="dark"] {
 /* Custom dark-mode variant driven by data-theme attribute */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-/* Smooth transitions for theme switch */
-*, *::before, *::after {
-  transition-property: background-color, border-color, color;
-  transition-duration: 150ms;
-  transition-timing-function: ease;
+@layer base {
+  /* Smooth transitions for theme switch. Must stay in the base layer:
+     unlayered, it would override every Tailwind transition utility. */
+  *, *::before, *::after {
+    transition-property: background-color, border-color, color;
+    transition-duration: 150ms;
+    transition-timing-function: ease;
+  }
+
+  h1, h2, h3, h4, h5, h6 { text-wrap: balance; }
+  p, li, blockquote { text-wrap: pretty; }
 }
 
-/* Scrollbar styling */
-::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: oklch(0.707 0.022 261.325); border-radius: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Scrollbar styling — thumb keeps at least 3:1 contrast in both themes */
+html {
+  --scrollbar-thumb: oklch(0.554 0.046 257.417);
+}
+
+html[data-theme="dark"] {
+  --scrollbar-thumb: oklch(0.707 0.022 261.325);
+}
+
+* {
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+  scrollbar-width: thin;
+}
+
+@supports not (scrollbar-color: auto) {
+  * { scrollbar-width: auto; }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 3px; }
+}
+
+/* ─── Loading spinner (indeterminate <progress>) ────────────────────────── */
+
+.loading-spinner {
+  appearance: none;
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  border-radius: 50%;
+  background: conic-gradient(var(--color-blue-600) 75%, transparent 0);
+  mask-image: radial-gradient(farthest-side, transparent calc(100% - 2px), black calc(100% - 2px));
+  animation: loading-spin 1s linear infinite;
+}
+
+.loading-spinner::-webkit-progress-bar { display: none; }
+.loading-spinner::-moz-progress-bar { background: none; }
+
+@keyframes loading-spin {
+  to { rotate: 1turn; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Slowed rather than stopped, so it still reads as "in progress" */
+  .loading-spinner { animation-duration: 6s; }
+}
+
+@media (forced-colors: active) {
+  .loading-spinner {
+    forced-color-adjust: none;
+    background: conic-gradient(CanvasText 75%, transparent 0);
+  }
+}
+
+/* ─── Breadcrumbs ───────────────────────────────────────────────────────── */
+
+/* Empty alt text keeps the divider out of the accessibility tree */
+.breadcrumb > ol > li + li::before {
+  content: "/";
+  content: "/" / "";
+  margin-inline-end: 0.25rem;
+}
 
 /* Prose customisation for markdown content */
 .prose h1, .prose h2, .prose h3 {
@@ -271,38 +332,48 @@ html[data-theme="dark"] {
 
 /* ─── Mermaid fullscreen modal ───────────────────────────────────────────── */
 
-.mermaid-modal-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  background: oklch(0 0 0 / 0.72);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1rem;
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
-  animation: mermaid-fade-in 120ms ease;
-}
-
-@keyframes mermaid-fade-in {
-  from { opacity: 0; }
-  to   { opacity: 1; }
-}
-
-.mermaid-modal-content {
-  position: relative;
+.mermaid-modal {
+  margin: auto;
   background: white;
+  color: inherit;
   border-radius: 0.75rem;
   max-width: 95vw;
-  max-height: 90vh;
+  max-height: 90dvh;
   overflow: auto;
   padding: 3rem 1.5rem 1.5rem;
   box-shadow: 0 20px 60px oklch(0 0 0 / 0.35);
-  -webkit-overflow-scrolling: touch;
+
+  /* Closed state; also the exit target where `overlay` is supported.
+     Elsewhere the dialog simply closes instantly. */
+  opacity: 0;
+  transition-property: opacity, display, overlay;
+  transition-duration: 150ms;
+  transition-behavior: allow-discrete;
 }
 
-[data-theme="dark"] .mermaid-modal-content {
+.mermaid-modal[open] {
+  opacity: 1;
+
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+/* Keep scroll gestures from reaching the page behind the modal */
+.mermaid-modal:modal {
+  overscroll-behavior: contain;
+}
+
+.mermaid-modal::backdrop {
+  background: oklch(0 0 0 / 0.72);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  /* ::backdrop must be a scroll container for overscroll-behavior to apply */
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+[data-theme="dark"] .mermaid-modal {
   background: oklch(0.18 0.02 260);
 }
 
