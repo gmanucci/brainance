@@ -1,4 +1,4 @@
-import { Injectable, signal, effect, inject, PLATFORM_ID } from '@angular/core';
+import { Injectable, signal, computed, effect, inject, PLATFORM_ID } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 
 /**
@@ -13,9 +13,18 @@ export class SidebarService {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly storageKey = 'brainance-sidebar-open';
 
+  private readonly isDesktop = signal(true);
   readonly isOpen = signal<boolean>(this.getInitialState());
+  /** On small screens the open sidebar covers the page, which must then be inert. */
+  readonly coversContent = computed(() => this.isOpen() && !this.isDesktop());
 
   constructor() {
+    if (isPlatformBrowser(this.platformId)) {
+      const desktopQuery = window.matchMedia('(min-width: 768px)');
+      this.isDesktop.set(desktopQuery.matches);
+      desktopQuery.addEventListener('change', (e) => this.isDesktop.set(e.matches));
+    }
+
     effect(() => {
       const open = this.isOpen();
       if (isPlatformBrowser(this.platformId)) {

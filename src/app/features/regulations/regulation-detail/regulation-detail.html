@@ -1,12 +1,18 @@
 @if (regulation(); as reg) {
   <div class="px-8 py-10 max-w-3xl">
     <!-- Breadcrumb -->
-    <nav class="flex items-center gap-1 text-sm text-slate-500 dark:text-slate-400 mb-8">
-      <a routerLink="/" class="hover:text-slate-900 dark:hover:text-white transition-colors">Início</a>
-      <span>/</span>
-      <a routerLink="/regulamentacao" class="hover:text-slate-900 dark:hover:text-white transition-colors">Regulamentação</a>
-      <span>/</span>
-      <span class="text-slate-900 dark:text-white">{{ reg.type }} {{ reg.number }}</span>
+    <nav aria-label="Trilha de navegação" class="breadcrumb text-sm text-slate-500 dark:text-slate-400 mb-8">
+      <ol class="flex flex-wrap items-center gap-1">
+        <li>
+          <a routerLink="/" class="hover:text-slate-900 dark:hover:text-white hover:underline transition-colors">Início</a>
+        </li>
+        <li>
+          <a routerLink="/regulamentacao" class="hover:text-slate-900 dark:hover:text-white hover:underline transition-colors">Regulamentação</a>
+        </li>
+        <li>
+          <a [routerLink]="['/regulamentacao', reg.id]" aria-current="page" class="font-medium text-slate-900 dark:text-white">{{ reg.type }} {{ reg.number }}</a>
+        </li>
+      </ol>
     </nav>
 
     <!-- Header -->

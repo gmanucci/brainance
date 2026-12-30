@@ -7,9 +7,11 @@
   </p>
 
   <!-- Issuer filter -->
-  <div class="flex flex-wrap gap-2 mb-8">
+  <div class="flex flex-wrap gap-2 mb-8" role="group" aria-label="Filtrar por emissor">
     <button
+      type="button"
       (click)="setIssuer(null)"
+      [attr.aria-pressed]="!activeIssuer()"
       [class.bg-blue-600]="!activeIssuer()"
       [class.text-white]="!activeIssuer()"
       [class.border-blue-600]="!activeIssuer()"
@@ -21,7 +23,9 @@
     </button>
     @for (issuer of issuers; track issuer) {
       <button
+        type="button"
         (click)="setIssuer(issuer)"
+        [attr.aria-pressed]="activeIssuer() === issuer"
         [class.bg-blue-600]="activeIssuer() === issuer"
         [class.text-white]="activeIssuer() === issuer"
         [class.border-blue-600]="activeIssuer() === issuer"

@@ -1,13 +1,36 @@
 <!doctype html>
-<html lang="en">
+<html lang="pt-BR">
 <head>
   <meta charset="utf-8">
   <title>Brainance</title>
+  <meta name="description" content="Plataforma de estudos sobre mercado financeiro brasileiro — renda fixa, fundos, títulos, ações, derivativos e regulamentação.">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    // Apply the theme before first paint. Kept in sync afterwards by ThemeService.
+    (function () {
+      var stored = null;
+      try { stored = localStorage.getItem('brainance-theme'); } catch (e) {}
+      if (stored !== 'light' && stored !== 'dark') stored = null;
+      document.querySelector('meta[name="color-scheme"]').content = stored || 'light dark';
+      document.documentElement.setAttribute('data-theme',
+        stored || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+    })();
+  </script>
+  <style>
+    /* Root canvas: matches the site background so iOS safe-area insets (status bar,
+       home indicator) blend in, and native UI (scrollbars, controls) follows the theme. */
+    html { color-scheme: light dark; background-color: white; }
+    html[data-theme="light"] { color-scheme: light; }
+    html[data-theme="dark"] { color-scheme: dark; background-color: oklch(0.129 0.042 264.695); }
+  </style>
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f6f7fb">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
   <script>
     // GitHub Pages SPA redirect: restore the path from the query string set by 404.html
